@@ -4,7 +4,7 @@
 
 Wallet Wrapped turns any Solana wallet's 2026 into a story you tap through, like Spotify Wrapped. It shows your real profit and loss, the coin you sold too early, your best hold, what would have happened if you'd just held, and your trader personality. At the end you get a summary card to share on X.
 
-**Live app:** [LIVE LINK]
+**Live app:** https://skymiller1509-blip.github.io/wallet-wrapped/
 **Demo video (under 3 min):** [VIDEO LINK]
 
 Data by CoinGecko API

@@ -8,6 +8,7 @@ import { toPng } from 'html-to-image'
 import '@solana/wallet-adapter-react-ui/styles.css'
 
 import { loadWrappedData } from './lib/coingecko.js'
+import { BLU_WRAPPED, BLU_LABEL } from './lib/bluRealData.js'
 import { fmtSignedUsd, fmtUsd } from './lib/compute.js'
 import { TOKEN_LOGOS } from './lib/mockData.js'
 import CountUp from './components/CountUp.jsx'
@@ -46,6 +47,11 @@ function Landing({ onDemo, onAddress, onConnect, error, busy }) {
 
   return (
     <div className="landing">
+      <div className="landing-stickers" aria-hidden="true">
+        <span>🦎</span>
+        <span>💸</span>
+        <span>🚀</span>
+      </div>
       <div className="eyebrow">Solana · 2026</div>
       <h1 className="hero-title">
         <span className="gecko-word">Wallet</span>
@@ -75,7 +81,7 @@ function Landing({ onDemo, onAddress, onConnect, error, busy }) {
       <div style={{ height: 12 }} />
 
       <button className="wallet-btn wallet-btn-ghost" onClick={onDemo} disabled={busy}>
-        🎬 Try the demo wallet
+        🎬 See Blu&rsquo;s year
       </button>
 
       <div className="address-row">
@@ -91,9 +97,9 @@ function Landing({ onDemo, onAddress, onConnect, error, busy }) {
       </div>
 
       <p className="landing-note">
-        No sign-up. Your wallet is only ever read, never touched. Demo data is
-        clearly labelled — connect a wallet or paste an address for real
-        numbers.
+        No sign-up. Your wallet is only ever read, never touched. Blu&rsquo;s
+        year below is real CoinGecko data for one public wallet — connect a
+        wallet or paste an address for your own numbers.
       </p>
     </div>
   )
@@ -102,7 +108,7 @@ function Landing({ onDemo, onAddress, onConnect, error, busy }) {
 // ------------------------------------------------------------------
 // Story cards
 // ------------------------------------------------------------------
-function StoryShell({ kicker, accent, glow, children, title }) {
+function StoryShell({ kicker, accent, glow, emoji, children, title }) {
   return (
     <div
       className="story-card"
@@ -110,6 +116,11 @@ function StoryShell({ kicker, accent, glow, children, title }) {
       role="region"
       aria-label={title}
     >
+      {emoji && (
+        <span className="card-sticker" aria-hidden="true">
+          {emoji}
+        </span>
+      )}
       <p className="story-kicker">{kicker}</p>
       {children}
     </div>
@@ -130,6 +141,7 @@ function Stories({ wrapped, addressLabel, onFinish, onRestart }) {
       accent: pnlPositive ? '#4BCC00' : '#FF7761',
       glow: pnlPositive ? 'rgba(75,204,0,0.22)' : 'rgba(255,119,97,0.22)',
       title: 'Your number',
+      emoji: '💰',
       body: (
         <>
           <h2 className="story-title">Your 2026, in one number.</h2>
@@ -158,6 +170,7 @@ function Stories({ wrapped, addressLabel, onFinish, onRestart }) {
       accent: '#F7931A',
       glow: 'rgba(247,147,26,0.22)',
       title: 'The one that got away',
+      emoji: '🏃',
       body: d.gotAway ? (
         <>
           <h2 className="story-title">The one that got away.</h2>
@@ -195,6 +208,7 @@ function Stories({ wrapped, addressLabel, onFinish, onRestart }) {
       accent: '#A6EF5F',
       glow: 'rgba(166,239,95,0.22)',
       title: 'Diamond hands',
+      emoji: '💎',
       body: d.diamond ? (
         <>
           <h2 className="story-title">Diamond hands.</h2>
@@ -228,6 +242,7 @@ function Stories({ wrapped, addressLabel, onFinish, onRestart }) {
       accent: '#FF7761',
       glow: 'rgba(255,119,97,0.22)',
       title: 'The ouch',
+      emoji: '🤕',
       body: d.ouch ? (
         <>
           <h2 className="story-title">The ouch.</h2>
@@ -261,6 +276,7 @@ function Stories({ wrapped, addressLabel, onFinish, onRestart }) {
       accent: '#2FB3FC',
       glow: 'rgba(47,179,252,0.22)',
       title: "If you'd just held",
+      emoji: '🛋️',
       body: (
         <>
           <h2 className="story-title">If you had just held.</h2>
@@ -288,6 +304,7 @@ function Stories({ wrapped, addressLabel, onFinish, onRestart }) {
       accent: '#FFE866',
       glow: 'rgba(255,232,102,0.18)',
       title: 'Your month',
+      emoji: '📅',
       body: (
         <>
           <h2 className="story-title">Your best — and worst — month.</h2>
@@ -329,6 +346,7 @@ function Stories({ wrapped, addressLabel, onFinish, onRestart }) {
       accent: d.personality.color,
       glow: `${d.personality.color}55`,
       title: 'Your trader personality',
+      emoji: '🎭',
       body: (
         <>
           <h2 className="story-title">You are…</h2>
@@ -364,7 +382,7 @@ function Stories({ wrapped, addressLabel, onFinish, onRestart }) {
         ))}
       </div>
 
-      <StoryShell kicker={card.kicker} accent={card.accent} glow={card.glow} title={card.title}>
+      <StoryShell kicker={card.kicker} accent={card.accent} glow={card.glow} emoji={card.emoji} title={card.title}>
         {card.body}
       </StoryShell>
 
@@ -506,7 +524,21 @@ function InnerApp() {
     }
   }, [])
 
-  const loadDemo = useCallback(() => load('demo', 'Demo wallet · sample data'), [load])
+  // Preset: Blu's wallet, real CoinGecko data fetched 8 Dec 2026 and
+  // baked into src/lib/bluRealData.js. No API key ships in the app, so
+  // the preset is static real data — never labelled as a live lookup,
+  // and never "demo data" either. Pasting an address still goes live
+  // when a key is present (loadWrappedData).
+  const loadBlu = useCallback(() => {
+    setBusy(true)
+    setError(null)
+    setWrapped(BLU_WRAPPED)
+    setSource('live')
+    setNotice(null)
+    setAddressLabel(BLU_LABEL)
+    setScreen('stories')
+    setBusy(false)
+  }, [])
   const loadAddress = useCallback((addr) => load(addr, shortAddress(addr)), [load])
   const loadConnected = useCallback(
     (addr) => load(addr, shortAddress(addr)),
@@ -535,7 +567,7 @@ function InnerApp() {
 
       {screen === 'landing' && (
         <>
-          <Landing onDemo={loadDemo} onAddress={loadAddress} onConnect={loadConnected} error={error} busy={busy} />
+          <Landing onDemo={loadBlu} onAddress={loadAddress} onConnect={loadConnected} error={error} busy={busy} />
           <Attribution />
         </>
       )}

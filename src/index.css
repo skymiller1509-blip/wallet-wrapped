@@ -10,7 +10,9 @@
    Playful accents, also from CoinGecko's brand accent set:
      Tongue #FF7761, Lambo #F7931A, Yellow #FFE866, Sky #2FB3FC,
      Purple #7A55FF, Pink #F29FE3, Lime #B9DA38
-   Fonts: Fredoka (rounded, friendly display) + Inter (clean body).
+   Fonts: Bungee (loud, chunky display — one weight, 400, by design) +
+   Nunito (round, friendly body, 400-900). One loud voice plus one calm
+   voice is the whole trick.
    ------------------------------------------------------------------ */
 
 :root {
@@ -31,8 +33,8 @@
   --lime: #b9da38;
   --muted: #9aa8b5;
   --line: rgba(255, 255, 255, 0.1);
-  --font-display: 'Fredoka', 'Inter', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Bungee', 'Arial Black', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, sans-serif;
 }
 
 * {
@@ -88,7 +90,7 @@ a {
 
 .logo {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 400;
   font-size: 20px;
   letter-spacing: 0.02em;
 }
@@ -156,21 +158,62 @@ a {
 
 .hero-title {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(44px, 11vw, 68px);
-  line-height: 0.98;
+  font-weight: 400;
+  font-size: clamp(40px, 10vw, 62px);
+  line-height: 1.08;
   margin: 0 0 16px;
+  animation: float 3.2s ease-in-out infinite;
 }
 .hero-title .gecko-word {
   color: var(--gecko);
   text-shadow: 0 0 42px rgba(75, 204, 0, 0.45);
 }
 .hero-title .wrapped-word {
-  color: var(--yellow);
+  display: inline-block;
+  color: var(--moon);
+  background: var(--yellow);
+  border-radius: 14px;
+  padding: 2px 14px 6px;
+  transform: rotate(-2deg);
+  box-shadow: 4px 4px 0 var(--lambo);
+}
+
+/* floating sticker emojis on the landing screen */
+.landing-stickers {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  height: 0;
+  pointer-events: none;
+}
+.landing-stickers span {
+  position: absolute;
+  font-size: 34px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+  animation: float 3s ease-in-out infinite;
+}
+.landing-stickers span:nth-child(1) {
+  left: -6px;
+  top: -8px;
+  --r: -12deg;
+}
+.landing-stickers span:nth-child(2) {
+  right: -4px;
+  top: -16px;
+  --r: 10deg;
+  animation-delay: 0.7s;
+}
+.landing-stickers span:nth-child(3) {
+  right: 38px;
+  top: 34px;
+  font-size: 26px;
+  --r: -6deg;
+  animation-delay: 1.3s;
 }
 
 .hero-line {
   font-size: 18px;
+  font-weight: 700;
   line-height: 1.5;
   color: #d6dee6;
   margin: 0 0 34px;
@@ -199,6 +242,20 @@ a {
   background: var(--gecko);
   color: var(--moon);
   box-shadow: 0 10px 30px rgba(75, 204, 0, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+/* shine sweep across the main button, every few seconds */
+.wallet-btn-primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -80%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-20deg);
+  animation: shine 3.5s ease-in-out infinite;
 }
 .wallet-btn-primary:hover {
   box-shadow: 0 14px 36px rgba(75, 204, 0, 0.45);
@@ -318,9 +375,9 @@ a {
   animation: spin 0.9s linear infinite;
 }
 .loading p {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 800;
   margin: 0;
 }
 .loading small {
@@ -369,8 +426,21 @@ a {
   overflow: hidden;
   animation: card-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   background: linear-gradient(165deg, var(--moon-3), var(--moon-2) 55%, rgba(25, 65, 45, 0.55));
-  border: 1px solid var(--line);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  border: 2px solid var(--card-accent, var(--gecko));
+  /* sticker look: hard offset shadow in the card's accent colour */
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 7px 7px 0 var(--card-glow, rgba(75, 204, 0, 0.22));
+}
+/* big playful sticker emoji, top-right of each story card */
+.card-sticker {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 38px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
+  transform: rotate(8deg);
+  animation: wiggle 2.6s ease-in-out infinite;
+  pointer-events: none;
 }
 .story-card::before {
   content: '';
@@ -391,10 +461,11 @@ a {
 }
 .story-title {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(30px, 8vw, 40px);
-  line-height: 1.05;
+  font-weight: 400;
+  font-size: clamp(24px, 6.5vw, 32px);
+  line-height: 1.15;
   margin: 0 0 14px;
+  padding-right: 52px;
   position: relative;
 }
 .story-body {
@@ -410,12 +481,13 @@ a {
 
 .big-number {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(52px, 15vw, 76px);
-  line-height: 1;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  font-size: clamp(44px, 12vw, 64px);
+  line-height: 1.1;
+  letter-spacing: 0;
   margin: 6px 0 10px;
   position: relative;
+  transform: rotate(-1deg);
 }
 .big-number.positive {
   color: var(--gecko);
@@ -430,9 +502,9 @@ a {
 }
 
 .big-sub {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 19px;
-  font-weight: 600;
+  font-weight: 800;
   color: #fff;
   margin: 0 0 6px;
   position: relative;
@@ -491,9 +563,9 @@ a {
   margin-bottom: 5px;
 }
 .stat-box .value {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 800;
 }
 
 /* month bars */
@@ -516,7 +588,7 @@ a {
 }
 .month-bar .bar {
   width: 100%;
-  border-radius: 6px 6px 3px 3px;
+  border-radius: 8px 8px 4px 4px;
   min-height: 4px;
 }
 .month-bar .bar.up {
@@ -544,10 +616,10 @@ a {
 .personality-badge {
   display: inline-block;
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(30px, 8vw, 40px);
-  line-height: 1.05;
-  padding: 10px 18px;
+  font-weight: 400;
+  font-size: clamp(24px, 6.5vw, 32px);
+  line-height: 1.2;
+  padding: 12px 18px;
   border-radius: 18px;
   margin: 8px 0 14px;
   position: relative;
@@ -636,9 +708,9 @@ a {
 }
 .share-card .sc-title {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 34px;
-  line-height: 1.05;
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.15;
   margin: 10px 0 4px;
 }
 .share-card .sc-title .gecko-word {
@@ -646,9 +718,9 @@ a {
 }
 .share-card .sc-pnl {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 54px;
-  line-height: 1.1;
+  font-weight: 400;
+  font-size: 46px;
+  line-height: 1.15;
   margin: 8px 0 2px;
 }
 .share-card .sc-pnl.positive {
@@ -660,8 +732,8 @@ a {
 .share-card .sc-personality {
   display: inline-block;
   font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 18px;
+  font-weight: 400;
+  font-size: 16px;
   padding: 8px 16px;
   border-radius: 999px;
   color: var(--moon);
@@ -688,9 +760,9 @@ a {
   margin-bottom: 3px;
 }
 .share-card .sc-cell .value {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 800;
   line-height: 1.25;
 }
 .share-card .sc-foot {
@@ -752,6 +824,44 @@ a {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--r, 0deg));
+  }
+  50% {
+    transform: translateY(-8px) rotate(var(--r, 0deg));
+  }
+}
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(8deg);
+  }
+  50% {
+    transform: rotate(-6deg) scale(1.08);
+  }
+}
+@keyframes shine {
+  0% {
+    left: -80%;
+  }
+  55%,
+  100% {
+    left: 130%;
+  }
+}
+
+/* Respect reduced motion: no float, wiggle, shine or spin. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-title,
+  .landing-stickers span,
+  .card-sticker,
+  .wallet-btn-primary::after,
+  .spinner {
+    animation: none !important;
   }
 }
 

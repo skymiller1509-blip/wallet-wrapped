@@ -5,7 +5,7 @@
 Wallet Wrapped turns any Solana wallet's 2026 into a story you tap through, like Spotify Wrapped. It shows your real profit and loss, the coin you sold too early, your best hold, what would have happened if you'd just held, and your trader personality. At the end you get a summary card to share on X.
 
 **Live app:** https://skymiller1509-blip.github.io/wallet-wrapped/
-**Demo video (under 3 min):** [VIDEO LINK]
+**Demo video (under 3 min):** https://www.youtube.com/watch?v=oz9DSgXOnQo
 
 Data by CoinGecko API
 
@@ -56,7 +56,7 @@ Responses are cached in memory and in localStorage for 1 hour to stay well withi
 
 The monthly chart, the "if you'd just held" reconstruction and the eight trader personalities are computed in your browser from CoinGecko trade data. They are our own calculations, not CoinGecko fields.
 
-The design uses CoinGecko's real brand colours, verified at https://brand.coingecko.com/visual-identity/color/: Gecko Green `#4BCC00`, Moon Night `#0D1217`, Moon Light `#FFFFFF`, Bright Green `#A6EF5F`, Forest Green `#19412D`, with accents Tongue `#FF7761`, Lambo `#F7931A`, Yellow `#FFE866`, Sky `#2FB3FC`, Purple `#7A55FF` and Pink `#F29FE3`. Headings are Fredoka, body text is Inter. This is not a reskin of the Builder Kit: the kit's Analytics recipe is a tokenized-stocks market dashboard, while Wallet Wrapped is a personal wallet story told in cards, built on the wallet endpoints the recipe never touches.
+The design uses CoinGecko's real brand colours, verified at https://brand.coingecko.com/visual-identity/color/: Gecko Green `#4BCC00`, Moon Night `#0D1217`, Moon Light `#FFFFFF`, Bright Green `#A6EF5F`, Forest Green `#19412D`, with accents Tongue `#FF7761`, Lambo `#F7931A`, Yellow `#FFE866`, Sky `#2FB3FC`, Purple `#7A55FF` and Pink `#F29FE3`. Headings are Bungee, body text is Nunito. This is not a reskin of the Builder Kit: the kit's Analytics recipe is a tokenized-stocks market dashboard, while Wallet Wrapped is a personal wallet story told in cards, built on the wallet endpoints the recipe never touches.
 
 ---
 
@@ -104,7 +104,7 @@ Everything in this repo was built between December 1 and December 15, 2026, for 
 
 ## Team
 
-[TEAM NAME / YOUR NAME] · [X HANDLE]
+Wrappies · @EmeraldPop15035
 
 ## License
 

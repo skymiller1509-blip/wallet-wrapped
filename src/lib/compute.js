@@ -9,6 +9,24 @@ import { pickPersonality } from './personality.js'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
+// Grouping key for a trade or balance: the TOKEN ADDRESS, never the
+// symbol. Dozens of different memecoins share a symbol (34 addresses
+// all call themselves "SOL" in Blu's data, including scam impersonators
+// like "Digital Trash"). Keying cost basis by symbol mixes those books
+// together and explodes the numbers — that bug produced a -$1.87B fake
+// PnL for Blu. Symbol is display-only. Fall back to symbol only when a
+// record has no address (old mock data always has one).
+function keyOf(t) {
+  return t.token || t.symbol
+}
+
+// Known stablecoin mints (by address, not symbol — same impersonation
+// problem). Used for the stableShare personality input.
+const KNOWN_STABLES = new Set([
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', // USDC
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', // USDT
+])
+
 function monthIndex(dateStr) {
   return new Date(dateStr).getUTCMonth()
 }
@@ -21,7 +39,7 @@ function hourUTC(dateStr) {
  * input: {
  *   trades: [{ token, symbol, name, kind: 'buy'|'sell', date, amount, priceUsd, volumeUsd }],
  *   balances: [{ token, symbol, name, amount, priceUsd, valueUsd }],
- *   currentPrices: { SYMBOL: priceUsd },
+ *   currentPrices: { TOKEN_ADDRESS: priceUsd },
  *   pnlAllTime: { totalRealizedPnlUsd, totalUnrealizedPnlUsd } | null,
  * }
  * output: the data for all 7 story cards + the summary card.
@@ -31,15 +49,16 @@ export function computeWrapped(input) {
   const balances = input.balances || []
   const prices = input.currentPrices || {}
 
-  // --- average buy price per token (simple running average) ---
-  const buyState = {} // symbol -> { qty, spent }
+  // --- average buy price per token (simple running average), keyed by
+  // token address (see keyOf) ---
+  const buyState = {} // tokenAddress -> { qty, spent }
   const realisedByMonth = new Array(12).fill(0)
   const realisedByTrade = [] // { trade, pnl }
   let wins = 0
   let sells = 0
 
   for (const t of trades) {
-    const st = (buyState[t.symbol] = buyState[t.symbol] || { qty: 0, spent: 0 })
+    const st = (buyState[keyOf(t)] = buyState[keyOf(t)] || { qty: 0, spent: 0 })
     if (t.kind === 'buy') {
       st.qty += t.amount
       st.spent += t.volumeUsd
@@ -64,7 +83,7 @@ export function computeWrapped(input) {
   const holdDays = []
   const openBuys = {}
   for (const t of trades) {
-    const q = (openBuys[t.symbol] = openBuys[t.symbol] || [])
+    const q = (openBuys[keyOf(t)] = openBuys[keyOf(t)] || [])
     if (t.kind === 'buy') q.push(t)
     else if (q.length > 0) {
       const b = q.shift()
@@ -80,22 +99,22 @@ export function computeWrapped(input) {
   const soldQty = {}
   for (const t of trades) {
     if (t.kind !== 'sell') continue
-    const s = (soldQty[t.symbol] = soldQty[t.symbol] || { qty: 0, proceeds: 0, name: t.name })
+    const s = (soldQty[keyOf(t)] = soldQty[keyOf(t)] || { qty: 0, proceeds: 0, symbol: t.symbol, name: t.name })
     s.qty += t.amount
     s.proceeds += t.volumeUsd
   }
-  for (const [symbol, s] of Object.entries(soldQty)) {
-    const now = (prices[symbol] || 0) * s.qty
+  for (const [key, s] of Object.entries(soldQty)) {
+    const now = (prices[key] || 0) * s.qty
     const missed = now - s.proceeds
     if (missed > 0 && (!gotAway || missed > gotAway.missedUsd)) {
-      gotAway = { symbol, name: s.name, soldQty: s.qty, soldForUsd: s.proceeds, worthNowUsd: now, missedUsd: missed }
+      gotAway = { symbol: s.symbol, name: s.name, soldQty: s.qty, soldForUsd: s.proceeds, worthNowUsd: now, missedUsd: missed }
     }
   }
 
   // --- diamond hands: best multiple among tokens still held ---
   let diamond = null
   for (const b of balances) {
-    const buys = trades.filter((t) => t.symbol === b.symbol && t.kind === 'buy')
+    const buys = trades.filter((t) => keyOf(t) === keyOf(b) && t.kind === 'buy')
     if (buys.length === 0) continue
     const avgBuy = buys.reduce((a, t) => a + t.volumeUsd, 0) / buys.reduce((a, t) => a + t.amount, 0)
     const multiple = avgBuy > 0 ? b.priceUsd / avgBuy : 1
@@ -119,25 +138,25 @@ export function computeWrapped(input) {
   // --- if you'd just held: rebuild Jan 1 holdings, value them today ---
   // Jan 1 qty per token = current qty + sold in 2026 - bought in 2026.
   const janQty = {}
-  for (const b of balances) janQty[b.symbol] = (janQty[b.symbol] || 0) + b.amount
+  for (const b of balances) janQty[keyOf(b)] = (janQty[keyOf(b)] || 0) + b.amount
   for (const t of trades) {
     const y = new Date(t.date).getUTCFullYear()
     if (y !== 2026) continue
-    if (t.kind === 'buy') janQty[t.symbol] = (janQty[t.symbol] || 0) - t.amount
-    else janQty[t.symbol] = (janQty[t.symbol] || 0) + t.amount
+    if (t.kind === 'buy') janQty[keyOf(t)] = (janQty[keyOf(t)] || 0) - t.amount
+    else janQty[keyOf(t)] = (janQty[keyOf(t)] || 0) + t.amount
   }
   // Jan 1 price per token: first 2026 trade price, else current price.
   const janPrice = {}
   for (const t of trades) {
     if (new Date(t.date).getUTCFullYear() !== 2026) continue
-    if (janPrice[t.symbol] === undefined) janPrice[t.symbol] = t.priceUsd
+    if (janPrice[keyOf(t)] === undefined) janPrice[keyOf(t)] = t.priceUsd
   }
   let janValue = 0
   let heldNowValue = 0
-  for (const [symbol, qty] of Object.entries(janQty)) {
+  for (const [key, qty] of Object.entries(janQty)) {
     if (qty <= 0) continue
-    const p0 = janPrice[symbol] || prices[symbol] || 0
-    const p1 = prices[symbol] || p0
+    const p0 = janPrice[key] || prices[key] || 0
+    const p1 = prices[key] || p0
     janValue += qty * p0
     heldNowValue += qty * p1
   }
@@ -159,10 +178,12 @@ export function computeWrapped(input) {
   }
 
   // --- personality inputs ---
-  const tokenCount = new Set(trades.map((t) => t.symbol)).size
+  const tokenCount = new Set(trades.map((t) => keyOf(t))).size
   const nightTrades = trades.filter((t) => { const h = hourUTC(t.date); return h >= 0 && h < 6 }).length
   const morningTrades = trades.filter((t) => { const h = hourUTC(t.date); return h >= 6 && h < 10 }).length
-  const stableValue = balances.filter((b) => b.symbol === 'USDC' || b.symbol === 'USDT').reduce((a, b) => a + b.valueUsd, 0)
+  const stableValue = balances
+    .filter((b) => (b.token ? KNOWN_STABLES.has(b.token) : b.symbol === 'USDC' || b.symbol === 'USDT'))
+    .reduce((a, b) => a + b.valueUsd, 0)
   const personalityStats = {
     tradeCount: trades.length,
     winRate,

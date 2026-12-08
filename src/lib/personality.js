@@ -29,7 +29,7 @@ export const PERSONALITIES = {
     id: 'degen',
     name: 'The Degen',
     color: '#FF7761', // Tongue
-    tagline: 'Fifty trades a week. Sleep is for bear markets.',
+    tagline: 'In the trenches every day. Sleep is for bear markets.',
   },
   collector: {
     id: 'collector',

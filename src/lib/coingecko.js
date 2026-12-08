@@ -6,7 +6,9 @@
 //          the trades endpoint below, not from this one.
 //   GET /onchain/networks/solana/wallets/{address}/trades
 //       -> trade history. from/to window max 30 days, so 2026 needs
-//          12 monthly calls. Cursor pagination, up to 300 per page.
+//          13 thirty-day windows. Cursor pagination (meta.next_cursor),
+//          up to 100 per page. Trades carry token addresses only —
+//          symbols come from GET /tokens/multi (see below).
 //   GET /onchain/wallets/{address}/balances?networks=solana
 //       -> current holdings, top 50 by value, native SOL included.
 //   GET /onchain/networks/solana/wallets/{address}/transfers
@@ -106,31 +108,80 @@ export async function getPoolOhlcv(network, pool, timeframe) {
   return cgFetch(`/onchain/networks/${network}/pools/${pool}/ohlcv/${timeframe}`)
 }
 
+export async function getTokensMulti(network, addresses) {
+  // Batch token info: GET /onchain/networks/{network}/tokens/multi/{a,b,c}
+  // Returns JSON:API data with attributes { address, name, symbol, ... }.
+  // The trades endpoint never returns symbols, only addresses, so this is
+  // how every trade gets a real symbol and name (bug 6 fix).
+  const list = addresses.join(',')
+  return cgFetch(`/onchain/networks/${network}/tokens/multi/${list}`)
+}
+
+// Resolve symbols/names for a list of token addresses. Returns a Map
+// address -> { symbol, name }. Defensive about the response shape.
+export async function resolveTokenSymbols(addresses) {
+  const unique = [...new Set(addresses.filter(Boolean))]
+  const map = new Map()
+  const CHUNK = 30
+  for (let i = 0; i < unique.length; i += CHUNK) {
+    const chunk = unique.slice(i, i + CHUNK)
+    try {
+      const res = await getTokensMulti('solana', chunk)
+      const items = Array.isArray(res?.data) ? res.data : []
+      for (const item of items) {
+        const a = item.attributes || item
+        const addr = a.address || item.id || ''
+        if (!addr) continue
+        map.set(addr, { symbol: a.symbol || '?', name: a.name || '' })
+      }
+    } catch (err) {
+      console.warn('Token symbol lookup failed for a batch:', err)
+    }
+    if (i + CHUNK < unique.length) await sleep(150)
+  }
+  return map
+}
+
 // One page of trades. `from`/`to` are unix seconds, max 30 days apart.
 async function getTradesPage(address, from, to, cursor) {
-  let path = `/onchain/networks/solana/wallets/${address}/trades?from=${from}&to=${to}&limit=300`
+  let path = `/onchain/networks/solana/wallets/${address}/trades?from=${from}&to=${to}&limit=100`
   if (cursor) path += `&cursor=${encodeURIComponent(cursor)}`
   return cgFetch(path)
 }
 
-// All 2026 trades: 12 monthly windows (the API allows at most 30 days
+// 2026 as 13 windows of at most 30 days: the trades endpoint rejects any
+// window over 30 days with HTTP 400, so calendar months (31 days) can
+// never work (bug 1 fix). Month attribution comes from each trade's own
+// date, so chunk boundaries do not affect the monthly chart.
+export function windows2026() {
+  const windows = []
+  let cur = Date.UTC(2026, 0, 1) / 1000
+  const end = Date.UTC(2027, 0, 1) / 1000
+  while (cur < end) {
+    const next = Math.min(cur + 30 * 86400, end)
+    windows.push({ from: cur, to: next - 1 })
+    cur = next
+  }
+  return windows
+}
+
+// All 2026 trades: 13 thirty-day windows (the API allows at most 30 days
 // per call). Each window is paged with the cursor until it is done.
 export async function getTrades2026(address) {
   const all = []
-  for (let m = 0; m < 12; m++) {
-    const from = Math.floor(Date.UTC(2026, m, 1) / 1000)
-    const to = Math.floor(Date.UTC(2026, m + 1, 1) / 1000) - 1
+  for (const { from, to } of windows2026()) {
     let cursor = null
     let pages = 0
     do {
       const page = await getTradesPage(address, from, to, cursor)
       const items = page.data || []
       all.push(...items)
-      cursor = page.cursor || page.next_cursor || null
+      // The cursor lives at page.meta.next_cursor (bug 2 fix).
+      cursor = (page.meta || {}).next_cursor || null
       pages += 1
-      if (pages > 20) break // safety valve: never loop forever
+      if (pages > 100) break // safety valve: never loop forever
     } while (cursor)
-    if (m < 11) await sleep(150) // be polite to the rate limit
+    await sleep(150) // be polite to the rate limit
   }
   return all
 }
@@ -138,34 +189,74 @@ export async function getTrades2026(address) {
 // --- Normalisation: API shapes -> the shape computeWrapped expects ---
 
 function normaliseTrade(raw) {
-  // Trades endpoint fields (per CoinGecko docs): kind buy/sell,
-  // block_timestamp, from/to token address + amount, price_from_in_usd,
-  // price_to_in_usd, volume_in_usd, tx_hash.
-  const isSell = raw.kind === 'sell'
-  const tokenAddress = isSell ? raw.from_token_address : raw.to_token_address
-  const amount = Number(isSell ? raw.from_token_amount : raw.to_token_amount) || 0
-  const priceUsd = Number(isSell ? raw.price_from_in_usd : raw.price_to_in_usd) || 0
+  // The trades endpoint returns JSON:API objects: the real fields live
+  // under `attributes`, and block_timestamp is an ISO string, not unix
+  // seconds (bug 3 fix). Trades carry token ADDRESSES only — no symbol
+  // or name — so symbol/name start as '' and are filled in later by
+  // resolveTokenSymbols (bug 6 fix).
+  const a = raw.attributes || raw
+  const isSell = a.kind === 'sell'
+  const tokenAddress = isSell ? a.from_token_address : a.to_token_address
+  const amount = Number(isSell ? a.from_token_amount : a.to_token_amount) || 0
+  const priceUsd = Number(isSell ? a.price_from_in_usd : a.price_to_in_usd) || 0
+  const ts = a.block_timestamp
+  const date = typeof ts === 'string' ? new Date(ts).toISOString() : new Date((ts || 0) * 1000).toISOString()
   return {
     token: tokenAddress || '',
-    symbol: (isSell ? raw.from_token_symbol : raw.to_token_symbol) || '?',
-    name: (isSell ? raw.from_token_name : raw.to_token_name) || '',
+    symbol: '',
+    name: '',
     kind: isSell ? 'sell' : 'buy',
-    date: new Date((raw.block_timestamp || 0) * 1000).toISOString(),
+    date,
     amount,
     priceUsd,
-    volumeUsd: Number(raw.volume_in_usd) || amount * priceUsd,
-    txHash: raw.tx_hash || '',
+    volumeUsd: Number(a.volume_in_usd) || amount * priceUsd,
+    txHash: a.tx_hash || '',
   }
 }
 
 function normaliseBalance(raw) {
+  // Balance entries may be nested under attributes too.
+  const b = raw.attributes || raw
+  let token = b.token_address || b.address || ''
+  // The balances endpoint represents native SOL with the system program
+  // address; trades use the wrapped SOL mint. Map it so holdings match
+  // their trades (e.g. diamond hands) by token address.
+  if (token === '11111111111111111111111111111111' && (b.symbol || '') === 'SOL') {
+    token = 'So11111111111111111111111111111111111111112'
+  }
   return {
-    token: raw.token_address || raw.address || '',
-    symbol: raw.symbol || '?',
-    name: raw.name || '',
-    amount: Number(raw.balance ?? raw.amount) || 0,
-    priceUsd: Number(raw.price_usd ?? raw.price) || 0,
-    valueUsd: Number(raw.value_usd ?? raw.value) || 0,
+    token,
+    symbol: b.symbol || '?',
+    name: b.name || '',
+    amount: Number(b.balance ?? b.amount) || 0,
+    priceUsd: Number(b.price_usd ?? b.price) || 0,
+    valueUsd: Number(b.value_usd ?? b.value) || 0,
+  }
+}
+
+// Unpack the balances response: `data` is a single object whose
+// attributes hold the totals and the top-50 list (bug 4 fix).
+function unpackBalances(balancesRaw) {
+  const data = balancesRaw?.data
+  if (!data) return { balances: [], totalValueUsd: 0, totalHoldings: 0 }
+  if (Array.isArray(data)) {
+    return { balances: data.map(normaliseBalance), totalValueUsd: 0, totalHoldings: data.length }
+  }
+  const attrs = data.attributes || data
+  return {
+    balances: (attrs.balances || []).map(normaliseBalance).filter((b) => b.valueUsd > 0),
+    totalValueUsd: Number(attrs.total_value_usd) || 0,
+    totalHoldings: Number(attrs.total_holdings) || 0,
+  }
+}
+
+// Unpack the PnL response: totals live under data.attributes (bug 5 fix).
+function unpackPnl(pnlRaw) {
+  const attrs = pnlRaw?.data?.attributes || pnlRaw?.data || null
+  if (!attrs) return null
+  return {
+    totalRealizedPnlUsd: Number(attrs.total_realized_pnl_usd) || 0,
+    totalUnrealizedPnlUsd: Number(attrs.total_unrealized_pnl_usd) || 0,
   }
 }
 
@@ -195,11 +286,21 @@ export async function loadWrappedData(address) {
     const trades = tradesRaw
       .map(normaliseTrade)
       .filter((t) => t.amount > 0 && new Date(t.date).getUTCFullYear() === 2026)
-    const balances = (balancesRaw.data || balancesRaw || []).map(normaliseBalance).filter((b) => b.valueUsd > 0)
-    const currentPrices = {}
-    for (const b of balances) currentPrices[b.symbol] = b.priceUsd
+    // Trades carry addresses only — resolve symbols/names in batches.
+    const symbolMap = await resolveTokenSymbols(trades.map((t) => t.token))
     for (const t of trades) {
-      if (currentPrices[t.symbol] === undefined) currentPrices[t.symbol] = t.priceUsd
+      const hit = symbolMap.get(t.token)
+      t.symbol = hit?.symbol || '?'
+      t.name = hit?.name || ''
+    }
+    const { balances } = unpackBalances(balancesRaw)
+    // Prices keyed by TOKEN ADDRESS (compute keys cost basis by address —
+    // symbols collide across impersonator tokens).
+    const currentPrices = {}
+    for (const b of balances) currentPrices[b.token || b.symbol] = b.priceUsd
+    for (const t of trades) {
+      const k = t.token || t.symbol
+      if (currentPrices[k] === undefined) currentPrices[k] = t.priceUsd
     }
     return {
       source: 'live',
@@ -208,12 +309,7 @@ export async function loadWrappedData(address) {
         trades,
         balances,
         currentPrices,
-        pnlAllTime: pnlRaw?.data
-          ? {
-              totalRealizedPnlUsd: Number(pnlRaw.data.total_realized_pnl_usd) || 0,
-              totalUnrealizedPnlUsd: Number(pnlRaw.data.total_unrealized_pnl_usd) || 0,
-            }
-          : null,
+        pnlAllTime: unpackPnl(pnlRaw),
       }),
     }
   } catch (err) {

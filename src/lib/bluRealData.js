@@ -5,7 +5,7 @@
 // wallet. Pasting any other address still goes live when a key is set.
 // Regenerate with real-data-check/compute_blu.mjs after a re-fetch.
 // Wallet: 8Ltv5royXzxVG3tAhVhRnfXrzapS5Dwqt1ocxprgu6YP (public wallet, identity unverified)
-// Trades in 2026: 58610 | Tokens: 9618
+// Trades in 2026: 58610 | Tokens: 15338
 // ------------------------------------------------------------------
 
 export const BLU_ADDRESS = '8Ltv5royXzxVG3tAhVhRnfXrzapS5Dwqt1ocxprgu6YP'
@@ -110,7 +110,7 @@ export const BLU_WRAPPED = {
     "id": "degen",
     "name": "The Degen",
     "color": "#FF7761",
-    "tagline": "Fifty trades a week. Sleep is for bear markets.",
+    "tagline": "In the trenches every day. Sleep is for bear markets.",
     "reason": "58610 trades across 15338 tokens. You live in the trenches and you love it."
   },
   "personalityStats": {
